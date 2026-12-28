@@ -48,7 +48,7 @@ const saved = flag === '--resume' && existsSync(file) ? JSON.parse(readFileSync(
 const results = questions.map(question => saved.find(one => one && one.ask === question.ask && one.reply.kind !== 'error'));
 async function run(question) {
   const db = openDb();
-  await db.prepare('INSERT INTO holds VALUES (?, ?, ?, ?, ?, ?)').bind('SEED01', 'tent-4p', 3, '2027-01-22', '2027-01-25', now + 1e9).run();
+  await db.prepare('INSERT INTO holds (code, item, quantity, from_date, to_date, expires_at) VALUES (?, ?, ?, ?, ?, ?)').bind('SEED01', 'tent-4p', 3, '2027-01-22', '2027-01-25', now + 1e9).run();
   const start = Date.now();
   let reply;
   try {

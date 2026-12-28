@@ -17,7 +17,7 @@ before(async () => {
 });
 after(() => server.close());
 
-const fresh = (changes = {}) => { env = { DB: openDb(), CHAT_MODEL: 'fake', LLM_BASE_URL: `http://127.0.0.1:${server.address().port}`, ALLOWED_ORIGINS: PAGE, DAILY_QUESTIONS: '2', LIMITER: { limit: async () => ({ success: true }) }, ...changes }; };
+const fresh = (changes = {}) => { env = { DB: openDb(), CHAT_MODEL: 'fake', LLM_BASE_URL: `http://127.0.0.1:${server.address().port}`, ALLOWED_ORIGINS: PAGE, DAILY_QUESTIONS: '2', DAILY_SEARCHES: '2', LIMITER: { limit: async () => ({ success: true }) }, ...changes }; };
 const post = (path, body, headers = {}) => worker.fetch(new Request(`https://agent.example${path}`, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers }), env);
 const hello = { messages: [{ role: 'user', content: 'Hi' }] };
 
@@ -59,7 +59,8 @@ test('a confirmed hold is stored', async () => {
   fresh();
   const from = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10), to = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   assert.equal((await (await post('/hold', { item: 'stove', quantity: 5, from, to })).json()).held, true);
-  assert.deepEqual(await (await post('/hold', { item: 'stove', quantity: 1, from, to })).json(), { held: false });
+  assert.deepEqual(await (await post('/hold', { item: 'stove', quantity: 1, from, to })).json(), { held: false, reason: 'taken' });
+  assert.doesNotMatch(JSON.stringify((await env.DB.prepare('SELECT visitor FROM holds').bind().first())), /local|\d+\.\d+/);
   assert.equal((await post('/hold', { item: 'stove' })).status, 400);
 });
 
@@ -75,6 +76,14 @@ test('MCP lists and runs the read-only tools', async () => {
   assert.equal(found.isError, false);
   assert.match(found.content[0].text, /7 AM to 7 PM/);
   assert.equal((await (await rpc('tools/call', { name: 'check_stock', arguments: { item: 'yacht' } })).json()).result.isError, true);
+});
+
+test('MCP searches have their own daily limit and leave the chat alone', async () => {
+  fresh();
+  const find = async () => (await (await rpc('tools/call', { name: 'search_handbook', arguments: { query: 'pets' } })).json()).result;
+  assert.deepEqual([(await find()).isError, (await find()).isError], [false, false]);
+  assert.match((await find()).content[0].text, /used up its searches/);
+  assert.equal((await post('/chat', hello)).status, 200);
 });
 
 test('MCP refuses what the 2026-07-28 rules say it must', async () => {

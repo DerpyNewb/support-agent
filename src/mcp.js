@@ -9,7 +9,7 @@ const PUBLIC = ['search_handbook', 'check_stock'];
 const META = { _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'talahib-camp-rentals', version: '1.0.0' } } };
 const CACHE = { ttlMs: 3600000, cacheScope: 'public' };
 
-export async function mcp(request, { llm, db, now }) {
+export async function mcp(request, { llm, db, now, maySearch }) {
   const reply = (status, body) => Response.json({ jsonrpc: '2.0', ...body }, { status });
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
   let body;
@@ -40,5 +40,6 @@ export async function mcp(request, { llm, db, now }) {
     try { return result(JSON.stringify(await checkStock(db, input, now))); } catch (error) { return result(error.message, true); }
   }
   if (typeof input.query !== 'string' || !input.query.trim() || input.query.length > 500) return result('query must be text of at most 500 characters', true);
+  if (!await maySearch()) return result('The shop has used up its searches for today. Try again tomorrow.', true);
   return result(search(input.query, (await llm.embed([input.query]))[0]).map(one => `${one.title}\n${one.text}`).join('\n\n'));
 }

@@ -14,7 +14,7 @@ An AI agent that answers customers of Talahib Camp Rentals, a made-up camping ge
 | Find the right handbook sections | A search over 34 sections, by words and by meaning |
 | Prices, deposits and stock | Code. The AI passes the result on. |
 | Check the reply before it is sent | Code. Each cited section must have been found, and each number in digits must be in a cited section, a stock result or the question. |
-| Hold gear | The customer, by pressing Confirm. The AI can only make the offer, and the database checks the stock again at that moment. |
+| Hold gear | The customer, by pressing Confirm. The AI can only make the offer, and the database checks the stock again at that moment. A visitor can have two holds at a time, each for up to 9 items and 30 days. |
 | Refunds and discounts | Nobody here. The agent has no tool for them, so no message can talk it into one. |
 
 A reply that fails its check goes back to the AI once. If the second try fails too, the question goes to a person.
@@ -45,6 +45,8 @@ Two more things the run showed:
 - On the 27 single questions with a known handbook section, searching by words found it in the top four 22 times, and searching by meaning 24 times. Using both also gave 24, so the mix added nothing here.
 
 An answer used about US$0.00016 of AI at Cloudflare's price on that day. The free allowance covers roughly 680 of them a day.
+
+The limits on holds were added after this run. A test repeats its stock checks and gets the same results.
 
 ## How it fits together
 
@@ -102,7 +104,7 @@ The free Cloudflare plan is enough.
 3. Run `npx wrangler d1 execute DB --remote --file schema.sql`.
 4. Put your page's address in `ALLOWED_ORIGINS` in `wrangler.jsonc`, and the Worker's address in `AGENT` at the top of `docs/app.js`.
 
-`DAILY_QUESTIONS` caps how many questions it answers in a day. When it runs out, the page falls back on the recorded answers.
+`DAILY_QUESTIONS` caps how many questions it answers in a day, and `DAILY_SEARCHES` does the same for searches over MCP. When the questions run out, the recorded answers on the page still work.
 
 ## Limits
 

@@ -35,7 +35,8 @@ function bubble(reply) {
       note.textContent = 'Checking the stock again.';
       try {
         const answer = await call('/hold', { item: offer.item, quantity: offer.quantity, from: offer.from, to: offer.to });
-        note.textContent = answer.held ? `Held. Your code is ${answer.code}. Demo holds clear after 30 minutes.` : 'Someone else has just taken it. Ask about other dates.';
+        note.textContent = answer.held ? `Held. Your code is ${answer.code}. Demo holds clear after 30 minutes.`
+          : answer.reason === 'limit' ? 'You already have two holds. They clear after 30 minutes.' : 'Someone else has just taken it. Ask about other dates.';
       } catch { note.textContent = 'The shop did not answer, so nothing was held. Try again.'; confirm.disabled = false; }
     };
     else note.textContent = 'This is a recorded answer. On the live agent, a Confirm button here places the hold.';
