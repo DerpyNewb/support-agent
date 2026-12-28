@@ -9,11 +9,10 @@ const DAY = 86400000;
 export class Refusal extends Error {}
 export const today = now => new Date(now + 8 * 3600000).toISOString().slice(0, 10);
 
-// Asked in December about January, the model writes this year. Unless the customer typed that year, they mean the next one.
+// Asked in December about January, the model writes this year. Unless the customer typed that year, a date over a month old means the next one.
 export function comingDate(date, said, now) {
-  if (typeof date !== 'string' || !(date < today(now)) || said.includes(date.slice(0, 4))) return date;
-  const next = `${Number(date.slice(0, 4)) + 1}${date.slice(4)}`;
-  return next <= today(now + (DAYS_AHEAD + MAX_DAYS) * DAY) ? next : date;
+  if (typeof date !== 'string' || !(date < today(now - 30 * DAY)) || said.includes(date.slice(0, 4))) return date;
+  return `${Number(date.slice(0, 4)) + 1}${date.slice(4)}`;
 }
 
 // Everything the model or a visitor sends goes through here before it touches the stock.

@@ -77,6 +77,7 @@ test('a January date asked about in December means the coming January', async ()
   assert.deepEqual((await used('A tent for January 20 to 22', '2026-01-20', '2026-01-22')).input, TENT);
   assert.equal((await used('A tent for February 25 to 28', '2026-02-25', '2026-02-28')).result.to, '2027-02-28');
   assert.equal((await used('A tent for December 30 to January 2', '2026-12-30', '2026-01-02')).result.to, '2027-01-02');
+  assert.match((await used('A tent for June 5 to 7', '2026-06-05', '2026-06-07')).error, /60 days ahead/);
   assert.match((await used('A tent from 2026-01-20 to 2026-01-22', '2026-01-20', '2026-01-22')).error, /in the past/);
   assert.match((await used('A tent from last Monday', '2026-12-21', '2026-12-23')).error, /in the past/);
 });
