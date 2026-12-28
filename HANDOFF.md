@@ -4,7 +4,7 @@ Last updated: 28 December 2026.
 
 **State:** live since 28 December 2026 at https://support-agent.derpynewb.workers.dev and the demo page talks to it. The published score is from the model on Cloudflare.
 
-**Fixed on 28 December, in the afternoon:** late January asked about in December was read as January 2026 (`comingDate` in `src/shop.js`); two tool calls that Cloudflare had run together ended the chat with an error (`tidy` in `src/llm.js`); a refusal from the shop, such as "bookings open 60 days ahead", didn't count as evidence; and two holds in one message were cut down to the first.
+**Fixed on 28 December, in the afternoon:** late January asked about in December was read as January 2026 (`comingDate` in `src/shop.js`); two tool calls that Cloudflare had run together ended the chat with an error (`tidy` in `src/llm.js`); a refusal from the shop, such as "bookings open 60 days ahead", didn't count as evidence (now it does, but only for a reply that repeats it; other tool errors never count); and two holds in one message were cut down to the first.
 
 **Known fault:** on rentals longer than three days the model sometimes multiplies the daily price itself and forgets the half-price days. The check stops the reply and a person gets the question. "How much is a sleeping bag from Feb 24 to Feb 28?", asked on 28 December, did it every time.
 

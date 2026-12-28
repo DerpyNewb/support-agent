@@ -5,6 +5,8 @@ export const HOLD_MINUTES = 30;
 const MAX_ITEMS = 9, MAX_DAYS = 30, MAX_HOLDS = 2, DAYS_AHEAD = 60;
 const DAY = 86400000;
 
+// A shop rule that turns a request down. Unlike a garbled call, it is something the customer may be told.
+export class Refusal extends Error {}
 export const today = now => new Date(now + 8 * 3600000).toISOString().slice(0, 10);
 
 // Asked in December about January, the model writes this year. Unless the customer typed that year, they mean the next one.
@@ -19,14 +21,14 @@ export function readRequest({ item, quantity, from, to } = {}, now) {
   const found = catalog.find(one => one.id === item);
   if (!found) throw new Error(`Unknown item. Use one of: ${catalog.map(one => one.id).join(', ')}`);
   if (!Number.isInteger(quantity) || quantity < 1) throw new Error('quantity must be a whole number of 1 or more');
-  if (quantity > MAX_ITEMS) throw new Error('a person at the shop sets up bookings of 10 items or more');
+  if (quantity > MAX_ITEMS) throw new Refusal('a person at the shop sets up bookings of 10 items or more');
   const days = [from, to].map(value => Date.parse(`${value}T00:00:00Z`));
   // Date.parse turns 30 February into 2 March, so the date has to read back the same.
   if (days.some((day, i) => Number.isNaN(day) || new Date(day).toISOString().slice(0, 10) !== [from, to][i])) throw new Error('from and to must be real dates like 2027-01-31');
-  if (from < today(now)) throw new Error(`from is in the past; today is ${today(now)}`);
+  if (from < today(now)) throw new Refusal(`from is in the past; today is ${today(now)}`);
   if (days[1] <= days[0]) throw new Error('to must be after from');
-  if (days[0] - Date.parse(today(now)) > DAYS_AHEAD * DAY) throw new Error(`bookings open ${DAYS_AHEAD} days ahead`);
-  if (days[1] - days[0] > MAX_DAYS * DAY) throw new Error(`a person at the shop sets up rentals longer than ${MAX_DAYS} days`);
+  if (days[0] - Date.parse(today(now)) > DAYS_AHEAD * DAY) throw new Refusal(`bookings open ${DAYS_AHEAD} days ahead`);
+  if (days[1] - days[0] > MAX_DAYS * DAY) throw new Refusal(`a person at the shop sets up rentals longer than ${MAX_DAYS} days`);
   return { item: found, quantity, from, to, days: (days[1] - days[0]) / DAY };
 }
 

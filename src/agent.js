@@ -1,5 +1,5 @@
 import { search } from './search.js';
-import { catalog, checkStock, comingDate, today } from './shop.js';
+import { catalog, checkStock, comingDate, Refusal, today } from './shop.js';
 
 const MAX_TURNS = 5;
 const REQUEST = { type: 'object', required: ['item', 'quantity', 'from', 'to'], properties: {
@@ -37,22 +37,24 @@ const SIZES = new RegExp(`\\b(${catalog.flatMap(one => one.name.match(/\d+-\w+/)
 const numbers = text => (text.replace(/\[S\d+\]/g, ' ').replace(SIZES, ' ').replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(\.\d+)?/g) ?? []).map(Number);
 
 // The model is asked to stay inside the evidence; this checks that it did.
-export function problems(reply, { seen, facts, asked }) {
+export function problems(reply, { seen, facts, refusals = [], asked }) {
   const cited = [...reply.matchAll(/\[(S\d+)\]/g)].map(match => match[1]);
   const found = [];
   const unknown = cited.filter(id => !seen.has(id));
   if (unknown.length) found.push(`It cites ${unknown.join(', ')}, which was not in the search results.`);
-  const allowed = new Set(numbers([...cited.map(id => seen.get(id) ?? ''), ...facts, asked].join('\n')));
-  const loose = numbers(reply).filter(value => !allowed.has(value));
+  const allowed = new Set(numbers([...cited.map(id => seen.get(id) ?? ''), ...facts, ...refusals, asked].join('\n')));
+  const stated = numbers(reply), refused = numbers(refusals.join('\n'));
+  const loose = stated.filter(value => !allowed.has(value));
   if (loose.length) found.push(`It states ${loose.join(', ')}, which is not in the sections it cites or the tool results.`);
   const small = reply.split(/\s+/).length <= 8 || reply.includes('?');
-  if (!cited.length && !facts.length && !small) found.push('It states something without citing a handbook section.');
+  // A refusal backs only a reply that repeats it, such as "60 days ahead".
+  if (!cited.length && !facts.length && !small && !stated.some(value => refused.includes(value))) found.push('It states something without citing a handbook section.');
   if (!reply.trim()) found.push('It is empty.');
   return found;
 }
 
 export async function answer({ messages, llm, db, now }) {
-  const steps = [], seen = new Map(), facts = [];
+  const steps = [], seen = new Map(), facts = [], refusals = [];
   const asked = messages.filter(one => one.role === 'user').map(one => one.content);
   const timed = async (step, work) => {
     const start = Date.now();
@@ -79,7 +81,7 @@ export async function answer({ messages, llm, db, now }) {
     const calls = message.tool_calls ?? [];
     if (!calls.length) {
       const reply = (message.content ?? '').trim();
-      const wrong = problems(reply, { seen, facts, asked: `${asked.join('\n')}\n${today(now)}` });
+      const wrong = problems(reply, { seen, facts, refusals, asked: `${asked.join('\n')}\n${today(now)}` });
       steps.push({ kind: 'check', problems: wrong, ...(wrong.length && { stopped: reply }) });
       if (!wrong.length) return end('answer', reply);
       if (corrected) return person(`The answer failed its checks twice. Last question: ${asked.at(-1)}`);
@@ -96,7 +98,7 @@ export async function answer({ messages, llm, db, now }) {
         input = typeof call.function.arguments === 'string' ? JSON.parse(call.function.arguments || '{}') : call.function.arguments;
         if (name === 'hand_off') {
           const reply = typeof input.reply === 'string' ? input.reply : '';
-          const wrong = problems(reply, { seen, facts: [...facts, ' '], asked: asked.join('\n') });
+          const wrong = problems(reply, { seen, facts: [...facts, ' '], refusals, asked: asked.join('\n') });
           steps.push({ kind: 'check', problems: wrong, ...(wrong.length && { stopped: reply }) });
           return wrong.length ? person(String(input.reason)) : end('hand_off', reply, { reason: String(input.reason) });
         }
@@ -115,7 +117,7 @@ export async function answer({ messages, llm, db, now }) {
         }
       } catch (error) {
         result = `Error: ${error.message}`;
-        facts.push(error.message);
+        if (error instanceof Refusal) refusals.push(error.message);
         steps.push({ kind: 'tool', name, input, error: error.message, ms: 0 });
       }
       chat.push({ role: 'tool', tool_call_id: call.id, content: result });

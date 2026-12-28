@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { openDb } from '../scripts/d1.mjs';
 import { answer, problems } from '../src/agent.js';
 import { tidy } from '../src/llm.js';
 import { sections } from '../src/search.js';
+import { checkStock, Refusal, today } from '../src/shop.js';
 
 const now = Date.parse('2027-01-12T10:00:00+08:00');
 const call = (name, input) => ({ content: '', tool_calls: [{ id: 'c1', function: { name, arguments: JSON.stringify(input) } }] });
@@ -91,6 +93,38 @@ test('two tool calls run together are read as two', async () => {
 test('a refusal from the shop counts as evidence', async () => {
   const reply = await ask(script(call('check_stock', { ...TENT, from: '2027-06-05', to: '2027-06-07' }), say('Bookings open 60 days ahead, so June is not open yet.')), 'Do you have tents on June 5 to 7?');
   assert.equal(reply.kind, 'answer');
+});
+
+test('a failed call does not let an unsupported claim through', async () => {
+  const june = { ...TENT, from: '2027-06-05', to: '2027-06-07' };
+  for (const [name, input] of [['no_such_tool', {}], ['check_stock', { ...TENT, item: 'yacht' }], ['check_stock', { ...TENT, from: 'Friday' }], ['check_stock', june]]) {
+    const claim = 'Yes, every rental is free for all of our customers today.';
+    const reply = await ask(script(call(name, input), say(claim), say(claim)), 'Are rentals free today?');
+    assert.equal(reply.kind, 'hand_off', `${name} ${JSON.stringify(input)}`);
+  }
+  const reply = await ask(script(call('check_stock', { ...TENT, from: 'Friday' }), say('It costs 31 pesos for each of those days.'), say('It costs 31 pesos for each of those days.')));
+  assert.equal(reply.kind, 'hand_off');
+});
+
+// The published score came before this check was narrowed. This shows it judges every recorded reply the same way.
+test('every reply in the published run is still judged the same', async () => {
+  const { results } = JSON.parse(readFileSync(new URL('../docs/results-test.json', import.meta.url), 'utf8'));
+  let checks = 0;
+  for (const { ask: last, chat = [], now: clock, reply } of results) {
+    const at = clock ? Date.parse(clock) : now, seen = new Map(), facts = [], refusals = [];
+    const asked = [...chat.filter(one => one.role === 'user').map(one => one.content), last].join('\n');
+    for (const step of reply.steps) {
+      for (const { id } of step.found ?? []) { const { title, text } = sections.find(one => one.id === id); seen.set(id, `${title}\n${text}`); }
+      if (step.result) facts.push(JSON.stringify(step.result));
+      if (step.error) await checkStock(openDb(), step.input, at).catch(error => error instanceof Refusal && refusals.push(error.message));
+      if (step.kind !== 'check') continue;
+      const said = step.stopped ?? reply.text;
+      const judged = [problems(said, { seen, facts, refusals, asked: `${asked}\n${today(at)}` }), problems(said, { seen, facts: [...facts, ' '], refusals, asked })];
+      assert.ok(judged.some(found => JSON.stringify(found) === JSON.stringify(step.problems)), `${last}: ${JSON.stringify(judged)}`);
+      checks++;
+    }
+  }
+  assert.ok(checks >= 50);
 });
 
 test('two holds in one message are not cut down to the first', async () => {
