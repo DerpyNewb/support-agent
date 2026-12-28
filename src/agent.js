@@ -1,5 +1,5 @@
 import { search } from './search.js';
-import { catalog, checkStock, today } from './shop.js';
+import { catalog, checkStock, comingDate, today } from './shop.js';
 
 const MAX_TURNS = 5;
 const REQUEST = { type: 'object', required: ['item', 'quantity', 'from', 'to'], properties: {
@@ -103,6 +103,8 @@ export async function answer({ messages, llm, db, now }) {
         if (name === 'search_handbook') {
           result = show(await look(String(input.query)));
         } else if (name === 'check_stock' || name === 'propose_hold') {
+          if (name === 'propose_hold' && calls.filter(one => one.function.name === name).length > 1) throw new Error('One hold covers one item. Check the stock of each item, tell the customer the prices and ask which one to hold first.');
+          for (const day of ['from', 'to']) input[day] = comingDate(input[day], asked.join('\n'), now);
           const stock = await timed(() => ({ kind: 'tool', name, input }), () => checkStock(db, input, now));
           steps.at(-1).result = stock;
           if (name === 'propose_hold' && stock.enough) return end('proposal', '', { proposal: stock });
@@ -113,6 +115,7 @@ export async function answer({ messages, llm, db, now }) {
         }
       } catch (error) {
         result = `Error: ${error.message}`;
+        facts.push(error.message);
         steps.push({ kind: 'tool', name, input, error: error.message, ms: 0 });
       }
       chat.push({ role: 'tool', tool_call_id: call.id, content: result });

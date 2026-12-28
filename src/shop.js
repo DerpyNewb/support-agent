@@ -2,10 +2,17 @@ import catalog from './catalog.json' with { type: 'json' };
 
 export { catalog };
 export const HOLD_MINUTES = 30;
-const MAX_ITEMS = 9, MAX_DAYS = 30, MAX_HOLDS = 2;
+const MAX_ITEMS = 9, MAX_DAYS = 30, MAX_HOLDS = 2, DAYS_AHEAD = 60;
 const DAY = 86400000;
 
 export const today = now => new Date(now + 8 * 3600000).toISOString().slice(0, 10);
+
+// Asked in December about January, the model writes this year. Unless the customer typed that year, they mean the next one.
+export function comingDate(date, said, now) {
+  if (typeof date !== 'string' || !(date < today(now)) || said.includes(date.slice(0, 4))) return date;
+  const next = `${Number(date.slice(0, 4)) + 1}${date.slice(4)}`;
+  return next <= today(now + (DAYS_AHEAD + MAX_DAYS) * DAY) ? next : date;
+}
 
 // Everything the model or a visitor sends goes through here before it touches the stock.
 export function readRequest({ item, quantity, from, to } = {}, now) {
@@ -18,7 +25,7 @@ export function readRequest({ item, quantity, from, to } = {}, now) {
   if (days.some((day, i) => Number.isNaN(day) || new Date(day).toISOString().slice(0, 10) !== [from, to][i])) throw new Error('from and to must be real dates like 2027-01-31');
   if (from < today(now)) throw new Error(`from is in the past; today is ${today(now)}`);
   if (days[1] <= days[0]) throw new Error('to must be after from');
-  if (days[0] - Date.parse(today(now)) > 60 * DAY) throw new Error('bookings open 60 days ahead');
+  if (days[0] - Date.parse(today(now)) > DAYS_AHEAD * DAY) throw new Error(`bookings open ${DAYS_AHEAD} days ahead`);
   if (days[1] - days[0] > MAX_DAYS * DAY) throw new Error(`a person at the shop sets up rentals longer than ${MAX_DAYS} days`);
   return { item: found, quantity, from, to, days: (days[1] - days[0]) / DAY };
 }

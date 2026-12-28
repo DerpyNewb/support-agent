@@ -4,7 +4,11 @@ Last updated: 28 December 2026.
 
 **State:** live since 28 December 2026 at https://support-agent.derpynewb.workers.dev and the demo page talks to it. The published score is from the model on Cloudflare.
 
-**Known fault:** `src/agent.js` doesn't add a stock tool error to the evidence, so a true reply such as "bookings open 60 days ahead" gets stopped. It was left alone because the published score belongs to the code as it is. When fixing it, add a question to `evals/dev.jsonl`, and write new test questions before publishing a new score.
+**Fixed on 28 December, in the afternoon:** late January asked about in December was read as January 2026 (`comingDate` in `src/shop.js`); two tool calls that Cloudflare had run together ended the chat with an error (`tidy` in `src/llm.js`); a refusal from the shop, such as "bookings open 60 days ahead", didn't count as evidence; and two holds in one message were cut down to the first.
+
+**Known fault:** on rentals longer than three days the model sometimes multiplies the daily price itself and forgets the half-price days. The check stops the reply and a person gets the question. "How much is a sleeping bag from Feb 24 to Feb 28?", asked on 28 December, did it every time.
+
+**Don't put dates in the instructions.** A line with the booking period fixed the year, but made the model read "returned the day after" one day too late, 10 times out of 10.
 
 **After changing the agent:** run `node --test`, deploy with `npx wrangler deploy --env=""`, and ask the page one question, one booking with Confirm, and one thing the handbook doesn't cover.
 

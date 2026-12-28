@@ -4,6 +4,17 @@ const GEMMA = { in: 9091, out: 27273 };
 const NEURONS = { '@cf/google/gemma-4-26b-a4b-it': GEMMA, 'gemma-4-26b-a4b-it': GEMMA };
 const EMBED = '@cf/baai/bge-m3';
 
+// Cloudflare sometimes joins two tool calls as {...}{...}, then refuses the whole chat when that text comes back to it.
+export function tidy(calls = []) {
+  const reads = parts => parts.every(part => { try { return JSON.parse(part); } catch { return false; } });
+  return calls.flatMap(call => {
+    const whole = call.function.arguments || '{}';
+    if (typeof whole !== 'string') return [call];
+    const parts = [[whole], whole.split(/(?<=\})\s*(?=\{)/)].find(reads) ?? ['{}'];
+    return parts.map((part, i) => ({ ...call, id: i ? `${call.id}-${i}` : call.id, function: { ...call.function, arguments: part } }));
+  });
+}
+
 export function connect(env) {
   const model = env.CHAT_MODEL;
   const post = async (path, body) => {
@@ -22,7 +33,7 @@ export function connect(env) {
       const message = data.choices[0].message;
       const used = { in: data.usage?.prompt_tokens ?? 0, out: data.usage?.completion_tokens ?? 0 };
       const rate = NEURONS[model];
-      return { message, used: { ...used, neurons: rate ? (used.in * rate.in + used.out * rate.out) / 1e6 : null } };
+      return { message: { ...message, tool_calls: tidy(message.tool_calls) }, used: { ...used, neurons: rate ? (used.in * rate.in + used.out * rate.out) / 1e6 : null } };
     },
     async embed(texts) {
       if (env.AI) return (await env.AI.run(EMBED, { text: texts })).data;

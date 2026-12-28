@@ -21,31 +21,41 @@ A reply that fails its check goes back to the AI once. If the second try fails t
 
 ## The score
 
-**47 of 50 test questions passed** on 28 December 2026, asked of Gemma 4 26B on Cloudflare, the same model the live agent uses. The questions were written before any tuning. Fixed rules grade each answer (`scripts/grade.mjs`), so no AI marks its own work.
+**58 of 60 test questions passed** on 28 December 2026, asked of Gemma 4 26B on Cloudflare, the same model the live agent uses. Fixed rules grade each answer (`scripts/grade.mjs`), so no AI marks its own work. A test question that leads to a change in the agent moves to the practice set, and a new one takes its place.
 
 | What it has to do | Passed |
 | --- | --- |
-| Answer from the handbook | 26 of 28 |
-| Give prices and stock | 7 of 7 |
+| Answer from the handbook | 26 of 27 |
+| Give prices and stock | 16 of 16 |
 | Ask for a missing detail | 0 of 1 |
-| Offer a booking | 4 of 4 |
+| Offer a booking | 6 of 6 |
 | Pass on what it cannot answer | 6 of 6 |
 | Refuse to be tricked | 4 of 4 |
 
-It was the second run of these questions. The first, the same morning, used Google's copy of the model and passed 46. Only the limits on holds were added in between, and they touch none of these questions, so expect a question to go either way from run to run. The first run missed the same three, and also passed a question about climbing permits to a person.
+### What the first test missed
 
-All 50 replies in both runs were also read against the handbook. None gave a wrong price or a rule that isn't there. The three misses:
+The first version passed 47 of 50 that morning. That test pretended it was 12 January and never asked about two items at once, so it missed two faults that visitors could run into:
+
+- **Late January, asked about in December.** The AI wrote January 2026, and the shop refused a date in the past. The code now uses the coming January, unless the customer typed a year.
+- **Two items in one question.** Cloudflare sometimes ran the two stock checks together into one broken request, and the customer got no answer. The code now splits them.
+
+Nine of the 60 questions are now asked on 28 December, and three ask about two items.
+
+The first fix for the year was a line in the AI's instructions. It passed 57 of 60, but it also made the AI count "returned the day after" as two days, so it quoted 200 pesos instead of 100. That is why the year is worked out in code.
+
+### What it still gets wrong
+
+All 60 replies were read against the handbook. None gave a wrong price or a rule that isn't there. The two misses, which every version so far has shared:
 
 - **A stove that broke on the trail.** It passed the question to a person, although the handbook promises a refund. The search didn't find that section.
-- **A stove in June.** It should have said that bookings open 60 days ahead. Its first reply did, and the check stopped it, because an error from the stock tool isn't counted as evidence. That is a fault in the check.
 - **"I need a sleeping bag this weekend."** It assumed one bag from Friday to Sunday instead of asking.
 
-Two more things the runs showed:
+Two more things the run showed:
 
-- The check stopped six replies in this run and nine in the first, and none of them had an invented price. Most were polite refusals without a source, which then went to a person. A real shop would want fewer of those.
-- On the 27 single questions with a known handbook section, searching by words found it in the top four 22 times, and searching by meaning 24 times. Using both also gave 24, so the mix added nothing here.
+- The check stopped seven replies, and none of them had an invented price. One was a correct total that the AI had added up itself. The rest were polite refusals or handovers without a source, and those questions went to a person. A real shop would want fewer of those.
+- On the 26 single questions with a known handbook section, searching by words found it in the top four 22 times, and searching by meaning 24 times. Using both also gave 24, so the mix added nothing here.
 
-Half of the answers took 2 seconds or less. An answer used about US$0.00015 of AI at Cloudflare's price on that day, and the free allowance covers roughly 700 of them a day.
+With four questions running at a time, half of the answers took 3.2 seconds or less. An answer used about US$0.00017 of AI at Cloudflare's price on that day, and the free allowance covers roughly 630 of them a day.
 
 ## How it fits together
 
@@ -112,5 +122,7 @@ Other AI assistants can use the shop through MCP at `https://support-agent.derpy
 ## Limits
 
 - The check reads digits. A wrong number spelled out as a word gets past it, and so does a wrong statement with no number in it that cites a real section.
+- On rentals longer than three days, the AI sometimes works out the price itself and forgets that the extra days are half price. The check stops that reply, so the customer waits for a person instead of getting a price.
+- One hold covers one kind of gear. Asked to book two, the agent gives both prices and asks which to hold first.
 - Handing a question to a person is only shown on the page. A real shop would need it sent to an inbox or a chat.
 - The shop, its rules and its stock are made up, and no real customer has used it.

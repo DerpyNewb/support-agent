@@ -120,7 +120,7 @@ $('again').onclick = start;
 $('form').onsubmit = event => { event.preventDefault(); const question = $('ask').value.trim(); if (question) { $('ask').value = ''; send(question); } };
 start();
 
-$('score-line').textContent = `${summary.passed} of ${summary.questions} questions passed on ${new Date(summary.run_at).toLocaleDateString('en-PH', { day: 'numeric', month: 'long', year: 'numeric' })}, with the open model Gemma 4 26B. Fixed rules grade each answer: the right source, the right price, the right offer. The test pretends today is 12 January 2027.`;
+$('score-line').textContent = `${summary.passed} of ${summary.questions} questions passed on ${new Date(summary.run_at).toLocaleDateString('en-PH', { day: 'numeric', month: 'long', year: 'numeric' })}, with the open model Gemma 4 26B. Fixed rules grade each answer: the right source, the right price, the right offer. The test pretends today is 12 January 2027, or 28 December 2026 for ${results.filter(one => one.now).length} of the questions.`;
 $('score-types').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'What it has to do'), el('th', { scope: 'col' }, 'Passed'))),
   el('tbody', {}, ...Object.entries(summary.by_type).map(([type, count]) => el('tr', {}, el('td', {}, TYPES[type]), el('td', {}, count.replace('/', ' of ')))))));
 $('all').replaceChildren(...results.toSorted((a, b) => a.passed - b.passed).map(one => el('li', {}, el('button', { type: 'button', className: one.passed ? '' : 'wrong', onclick: () => { play(one); $('chat-title').scrollIntoView({ block: 'start' }); } },

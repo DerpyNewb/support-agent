@@ -36,13 +36,13 @@ test('one visitor can have two holds at a time, even when asking all at once', a
 // The published score came before the limits on quantity, length and holds. This shows they change none of its answers.
 test('every stock check in the published run still gives the same result', async () => {
   const { results } = JSON.parse(readFileSync(new URL('../docs/results-test.json', import.meta.url), 'utf8'));
-  const steps = results.flatMap(one => one.reply.steps).filter(step => step.kind === 'tool');
+  const steps = results.flatMap(one => one.reply.steps.map(step => ({ ...step, clock: one.now ? Date.parse(one.now) : now }))).filter(step => step.kind === 'tool' && !step.error?.startsWith('One hold'));
   assert.ok(steps.length >= 10);
-  for (const { input, result, error } of steps) {
+  for (const { input, result, error, clock } of steps) {
     const db = openDb();
     await placeHold(db, want({ quantity: 3, from: '2027-01-22', to: '2027-01-25' }), now);
-    if (error) await assert.rejects(checkStock(db, input, now), { message: error });
-    else assert.deepEqual(await checkStock(db, input, now), result);
+    if (error) await assert.rejects(checkStock(db, input, clock), { message: error });
+    else assert.deepEqual(await checkStock(db, input, clock), result);
   }
 });
 

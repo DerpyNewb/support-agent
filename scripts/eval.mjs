@@ -12,7 +12,6 @@ import { openDb } from './d1.mjs';
 import { grade } from './grade.mjs';
 
 const [set = 'dev', flag] = process.argv.slice(2);
-const now = Date.parse('2027-01-12T10:00:00+08:00');
 const questions = readFileSync(new URL(`../evals/${set}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map(line => JSON.parse(line));
 const LOCAL = 'http://127.0.0.1:11434/v1';
 const env = { LLM_BASE_URL: LOCAL, CHAT_MODEL: 'gemma4:12b-it-qat', ...process.env };
@@ -57,7 +56,7 @@ const file = new URL(set === 'test' ? '../docs/results-test.json' : `../evals/re
 const saved = flag === '--resume' && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).results : [];
 const results = questions.map(question => saved.find(one => one && one.ask === question.ask && one.reply.kind !== 'error'));
 async function run(question) {
-  const db = openDb();
+  const db = openDb(), now = Date.parse(question.now ?? '2027-01-12T10:00:00+08:00');
   await db.prepare('INSERT INTO holds (code, item, quantity, from_date, to_date, expires_at) VALUES (?, ?, ?, ?, ?, ?)').bind('SEED01', 'tent-4p', 3, '2027-01-22', '2027-01-25', now + 1e9).run();
   const start = Date.now();
   let reply;
@@ -67,7 +66,7 @@ async function run(question) {
     reply = { kind: 'error', text: error.message, steps: [], sources: [] };
   }
   const wrong = grade(question, reply);
-  results[questions.indexOf(question)] = { ask: question.ask, chat: question.chat, type: question.type, passed: !wrong.length, wrong, ms: Date.now() - start, reply };
+  results[questions.indexOf(question)] = { ask: question.ask, now: question.now, chat: question.chat, type: question.type, passed: !wrong.length, wrong, ms: Date.now() - start, reply };
   writeFileSync(file, JSON.stringify({ results }));
   console.log(wrong.length ? 'FAIL' : 'pass', `${((Date.now() - start) / 1000).toFixed(1)}s`, question.ask, '=>', reply.kind, reply.text.replace(/\n/g, ' '), wrong.length ? `<< ${wrong.join('; ')}` : '');
 }

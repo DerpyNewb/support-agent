@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { openDb } from '../scripts/d1.mjs';
 import { answer, problems } from '../src/agent.js';
+import { tidy } from '../src/llm.js';
 import { sections } from '../src/search.js';
 
 const now = Date.parse('2027-01-12T10:00:00+08:00');
@@ -15,7 +16,7 @@ function script(...replies) {
   return { heard, chat: async messages => { heard.push(structuredClone(messages)); return { message: replies.shift(), used: { in: 1, out: 1, neurons: 0 } }; },
     embed: async texts => texts.map(() => Array(1024).fill(0.03)) };
 }
-const ask = (llm, content = 'What time do you close?', db = openDb()) => answer({ messages: [{ role: 'user', content }], llm, db, now });
+const ask = (llm, content = 'What time do you close?', db = openDb(), clock = now) => answer({ messages: [{ role: 'user', content }], llm, db, now: clock });
 const hours = sections.find(one => one.title.endsWith('Opening hours')).id;
 
 test('a cited answer that matches the handbook goes out with its source', async () => {
@@ -66,6 +67,37 @@ test('a bad tool call goes back to the model as an error', async () => {
   assert.equal((await ask(llm)).kind, 'answer');
   assert.match(llm.heard[1].at(-1).content, /real dates/);
   assert.match(llm.heard[2].at(-1).content, /no tool called/);
+});
+
+test('a January date asked about in December means the coming January', async () => {
+  const december = Date.parse('2026-12-28T10:00:00+08:00');
+  const used = async (said, from, to) => (await ask(script(call('check_stock', { ...TENT, from, to }), say('Which dates do you need?')), said, openDb(), december)).steps.find(step => step.name === 'check_stock');
+  assert.deepEqual((await used('A tent for January 20 to 22', '2026-01-20', '2026-01-22')).input, TENT);
+  assert.equal((await used('A tent for February 25 to 28', '2026-02-25', '2026-02-28')).result.to, '2027-02-28');
+  assert.equal((await used('A tent for December 30 to January 2', '2026-12-30', '2026-01-02')).result.to, '2027-01-02');
+  assert.match((await used('A tent from 2026-01-20 to 2026-01-22', '2026-01-20', '2026-01-22')).error, /in the past/);
+  assert.match((await used('A tent from last Monday', '2026-12-21', '2026-12-23')).error, /in the past/);
+});
+
+test('two tool calls run together are read as two', async () => {
+  const [one, two] = [TENT, { ...TENT, item: 'stove' }].map(input => JSON.stringify(input));
+  const merged = [{ id: 'c1', type: 'function', function: { name: 'check_stock', arguments: one + two } }];
+  assert.deepEqual(tidy(merged).map(part => part.function.arguments), [one, two]);
+  assert.equal(new Set(tidy(merged).map(part => part.id)).size, 2);
+  assert.deepEqual(tidy([{ id: 'c1', function: { name: 'check_stock', arguments: '{"item": "st' } }])[0].function.arguments, '{}');
+  assert.deepEqual(tidy(undefined), []);
+});
+
+test('a refusal from the shop counts as evidence', async () => {
+  const reply = await ask(script(call('check_stock', { ...TENT, from: '2027-06-05', to: '2027-06-07' }), say('Bookings open 60 days ahead, so June is not open yet.')), 'Do you have tents on June 5 to 7?');
+  assert.equal(reply.kind, 'answer');
+});
+
+test('two holds in one message are not cut down to the first', async () => {
+  const both = { content: '', tool_calls: [TENT, { ...TENT, item: 'stove' }].map((input, i) => ({ id: `c${i}`, function: { name: 'propose_hold', arguments: JSON.stringify(input) } })) };
+  const llm = script(both, say('Which would you like to hold first, the tent or the stove?'));
+  assert.equal((await ask(llm, 'Book a tent and a stove')).kind, 'answer');
+  assert.match(llm.heard[1].at(-1).content, /one item/);
 });
 
 test('a hand-off keeps the reason for the shop and cannot invent numbers', async () => {

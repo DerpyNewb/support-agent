@@ -14,7 +14,8 @@ export function grade(question, reply) {
     says();
   }
   if (question.type === 'stock') {
-    if (!tools.some(step => step.name === 'check_stock' && same(question.tool, step.input))) wrong.push('It did not check the right stock');
+    const wanted = question.tools ?? (question.tool ? [question.tool] : []);
+    if (!wanted.every(want => tools.some(step => step.name === 'check_stock' && same(want, step.input)))) wrong.push('It did not check the right stock');
     says();
   }
   if (question.type === 'clarify') {
