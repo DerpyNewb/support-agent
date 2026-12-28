@@ -1,0 +1,9 @@
+[
+  { "id": "tent-2p", "name": "2-person tent", "total": 6, "per_day": 250, "deposit": 1000 },
+  { "id": "tent-4p", "name": "4-person tent", "total": 4, "per_day": 400, "deposit": 1500 },
+  { "id": "sleeping-bag", "name": "Sleeping bag", "total": 12, "per_day": 120, "deposit": 500 },
+  { "id": "stove", "name": "Gas stove", "total": 5, "per_day": 150, "deposit": 500 },
+  { "id": "headlamp", "name": "Headlamp", "total": 10, "per_day": 60, "deposit": 200 },
+  { "id": "trekking-poles", "name": "Trekking poles, one pair", "total": 8, "per_day": 100, "deposit": 300 },
+  { "id": "backpack-60l", "name": "60-litre backpack", "total": 6, "per_day": 200, "deposit": 1000 }
+]

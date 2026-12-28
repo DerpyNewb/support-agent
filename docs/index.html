@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask the shop: a support agent that shows its sources</title>
+  <meta name="description" content="An AI agent answers customers of a made-up camping gear rental shop. Every answer shows the handbook section it came from, and what the handbook does not cover goes to a person.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%231757b8' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23f26a1b' d='M4 0h3v16H4z'/%3E%3Cpath fill='%23fff' d='M10 0h3v16h-3z'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/bricolage-grotesque-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#ask">Skip to the chat</a>
+  <div class="awning" aria-hidden="true"></div>
+  <header>
+    <h1>Ask the shop, then check its work</h1>
+    <p>An AI agent answers customers of Talahib Camp Rentals, a made-up camping gear shop in Baguio. Each answer shows the handbook section it came from. When the handbook has no answer, the question goes to a person.</p>
+  </header>
+
+  <main>
+    <div class="counter">
+      <section class="chat" aria-labelledby="chat-title">
+        <div class="bar">
+          <h2 id="chat-title">At the counter</h2>
+          <button id="again" type="button" class="plain">Start over</button>
+        </div>
+        <p id="mode" class="mode" role="status">Checking whether the live agent is open.</p>
+        <div id="talk" class="talk" role="log" aria-label="Conversation" tabindex="0"></div>
+        <div id="ideas" class="ideas"></div>
+        <form id="form" hidden>
+          <label for="ask">Your question</label>
+          <div class="row">
+            <input id="ask" maxlength="600" autocomplete="off" required>
+            <button type="submit">Ask</button>
+          </div>
+          <p class="fine">English, Filipino or both. Please leave out real personal details.</p>
+        </form>
+      </section>
+
+      <section class="work" aria-labelledby="work-title">
+        <h2 id="work-title">How it got there</h2>
+        <div id="work"><p class="fine">Pick a question. The steps behind the answer appear here.</p></div>
+      </section>
+    </div>
+
+    <section class="score" aria-labelledby="score-title">
+      <h2 id="score-title">The test it has to pass</h2>
+      <p id="score-line">Loading the last test.</p>
+      <div id="score-types"></div>
+      <h3>Every question and answer</h3>
+      <p class="fine">The ones it failed come first. Open one to see the full answer in the chat above.</p>
+      <ol id="all"></ol>
+    </section>
+
+    <section class="limits" aria-labelledby="limits-title">
+      <h2 id="limits-title">What the code does not leave to the AI</h2>
+      <dl>
+        <div><dt>Prices and stock</dt><dd>The program works them out. The AI only passes them on.</dd></div>
+        <div><dt>Numbers</dt><dd>Every number written in digits must appear in the section it cites, in the stock result or in the question. If one doesn't, the reply is sent back once, then goes to a person.</dd></div>
+        <div><dt>Bookings</dt><dd>The AI can only make an offer. Nothing is held until the customer presses the button, and the database checks the stock again at that moment.</dd></div>
+        <div><dt>Refunds and discounts</dt><dd>It has no tool for either, so no message can talk it into giving one.</dd></div>
+      </dl>
+    </section>
+  </main>
+
+  <footer>
+    <p>The handbook, the agent, the test questions and the grading rules are on <a href="https://github.com/DerpyNewb/support-agent">GitHub</a>. It also has an MCP endpoint, which lets other AI assistants use the shop's search and stock tools. More projects at <a href="https://derpynewb.github.io/">derpynewb.github.io</a>.</p>
+  </footer>
+</body>
+</html>

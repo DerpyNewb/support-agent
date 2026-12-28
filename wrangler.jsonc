@@ -1,0 +1,28 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "support-agent",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "ai": { "binding": "AI" },
+  "d1_databases": [{ "binding": "DB", "database_name": "support-agent" }],
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 12, "period": 60 } }],
+  "vars": {
+    "CHAT_MODEL": "@cf/google/gemma-4-26b-a4b-it",
+    "ALLOWED_ORIGINS": "https://derpynewb.github.io",
+    "DAILY_QUESTIONS": "100"
+  },
+  "observability": { "enabled": true },
+  "env": {
+    // Runs with no Cloudflare account: npx wrangler dev --env local
+    "local": {
+      "d1_databases": [{ "binding": "DB", "database_name": "support-agent-local", "database_id": "local" }],
+      "ratelimits": [{ "name": "LIMITER", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }],
+      "vars": {
+        "CHAT_MODEL": "gemma4:12b-it-qat",
+        "LLM_BASE_URL": "http://127.0.0.1:11434/v1",
+        "ALLOWED_ORIGINS": "http://127.0.0.1:8794 http://localhost:8794",
+        "DAILY_QUESTIONS": "1000"
+      }
+    }
+  }
+}

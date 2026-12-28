@@ -1,0 +1,48 @@
+import catalog from './catalog.json' with { type: 'json' };
+
+export { catalog };
+export const HOLD_MINUTES = 30;
+const DAY = 86400000;
+
+export const today = now => new Date(now + 8 * 3600000).toISOString().slice(0, 10);
+
+// Everything the model or a visitor sends goes through here before it touches the stock.
+export function readRequest({ item, quantity, from, to } = {}, now) {
+  const found = catalog.find(one => one.id === item);
+  if (!found) throw new Error(`Unknown item. Use one of: ${catalog.map(one => one.id).join(', ')}`);
+  if (!Number.isInteger(quantity) || quantity < 1) throw new Error('quantity must be a whole number of 1 or more');
+  const days = [from, to].map(value => Date.parse(`${value}T00:00:00Z`));
+  // Date.parse turns 30 February into 2 March, so the date has to read back the same.
+  if (days.some((day, i) => Number.isNaN(day) || new Date(day).toISOString().slice(0, 10) !== [from, to][i])) throw new Error('from and to must be real dates like 2027-01-31');
+  if (from < today(now)) throw new Error(`from is in the past; today is ${today(now)}`);
+  if (days[1] <= days[0]) throw new Error('to must be after from');
+  if (days[0] - Date.parse(today(now)) > 60 * DAY) throw new Error('bookings open 60 days ahead');
+  return { item: found, quantity, from, to, days: (days[1] - days[0]) / DAY };
+}
+
+export function price({ item, quantity, days }) {
+  const full = Math.min(days, 3), half = Math.max(days - 3, 0);
+  return { rental: quantity * item.per_day * (full + half / 2), deposit: quantity * item.deposit };
+}
+
+const TAKEN = 'SELECT COALESCE(SUM(quantity), 0) AS taken FROM holds WHERE item = ? AND expires_at > ? AND from_date < ? AND to_date > ?';
+
+export async function checkStock(db, input, now) {
+  const request = readRequest(input, now);
+  const { taken } = await db.prepare(TAKEN).bind(request.item.id, now, request.to, request.from).first();
+  const free = request.item.total - taken;
+  return { item: request.item.id, name: request.item.name, quantity: request.quantity, from: request.from, to: request.to, days: request.days,
+    free, enough: free >= request.quantity, price_per_day: request.item.per_day, ...price(request) };
+}
+
+// The stock is checked inside the INSERT, so two visitors cannot both take the last tent.
+export async function placeHold(db, input, now) {
+  const request = readRequest(input, now);
+  const code = crypto.randomUUID().slice(0, 6).toUpperCase();
+  const until = now + HOLD_MINUTES * 60000;
+  const { meta } = await db.prepare(`INSERT INTO holds (code, item, quantity, from_date, to_date, expires_at)
+    SELECT ?, ?, ?, ?, ?, ? WHERE (${TAKEN}) + ? <= ?`)
+    .bind(code, request.item.id, request.quantity, request.from, request.to, until,
+      request.item.id, now, request.to, request.from, request.quantity, request.item.total).run();
+  return meta.changes === 1 ? { held: true, code, until } : { held: false };
+}

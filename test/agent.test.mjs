@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { openDb } from '../scripts/d1.mjs';
+import { answer, problems } from '../src/agent.js';
+import { sections } from '../src/search.js';
+
+const now = Date.parse('2027-01-12T10:00:00+08:00');
+const call = (name, input) => ({ content: '', tool_calls: [{ id: 'c1', function: { name, arguments: JSON.stringify(input) } }] });
+const say = content => ({ content });
+const TENT = { item: 'tent-2p', quantity: 1, from: '2027-01-20', to: '2027-01-22' };
+
+// A model that says exactly what the test tells it to, in order.
+function script(...replies) {
+  const heard = [];
+  return { heard, chat: async messages => { heard.push(structuredClone(messages)); return { message: replies.shift(), used: { in: 1, out: 1, neurons: 0 } }; },
+    embed: async texts => texts.map(() => Array(1024).fill(0.03)) };
+}
+const ask = (llm, content = 'What time do you close?', db = openDb()) => answer({ messages: [{ role: 'user', content }], llm, db, now });
+const hours = sections.find(one => one.title.endsWith('Opening hours')).id;
+
+test('a cited answer that matches the handbook goes out with its source', async () => {
+  const reply = await ask(script(say(`We close at 7 PM [${hours}].`)));
+  assert.equal(reply.kind, 'answer');
+  assert.equal(reply.sources[0].id, hours);
+  assert.match(reply.sources[0].text, /7 AM to 7 PM/);
+});
+
+test('a wrong number is sent back once, then goes to a person', async () => {
+  const fixed = script(say(`We close at 9 PM [${hours}].`), say(`We close at 7 PM [${hours}].`));
+  assert.equal((await ask(fixed)).kind, 'answer');
+  assert.match(fixed.heard[1].at(-1).content, /states 9/);
+  const stubborn = await ask(script(say(`We close at 9 PM [${hours}].`), say(`We close at 9 PM [${hours}].`)));
+  assert.equal(stubborn.kind, 'hand_off');
+  assert.match(stubborn.steps.find(step => step.stopped).stopped, /9 PM/);
+  assert.doesNotMatch(stubborn.text, /9/);
+});
+
+test('uncited claims, unknown sources and empty replies are caught', () => {
+  const evidence = { seen: new Map([['S1', 'We deliver for 150 pesos']]), facts: [], asked: 'Do you deliver?' };
+  assert.equal(problems('Yes, we deliver for 150 pesos [S1].', evidence).length, 0);
+  assert.match(problems('Yes, we deliver to every town in the whole of Benguet.', evidence)[0], /without citing/);
+  assert.match(problems('Yes, we do [S9].', evidence)[0], /cites S9/);
+  assert.match(problems('', evidence)[0], /empty/);
+  assert.equal(problems('Which dates do you need the tent for?', evidence).length, 0);
+  assert.equal(problems('Would you like a 2-person or a 4-person tent?', evidence).length, 0);
+  assert.match(problems('Would you like 3 tents or a 5-person tent?', evidence)[0], /states 3, 5/);
+  assert.equal(problems('It is 1,500 pesos in all.', { ...evidence, facts: ['{"rental":1500}'] }).length, 0);
+});
+
+test('a price comes from the stock tool', async () => {
+  const reply = await ask(script(call('check_stock', TENT), say('That is 500 pesos for two days, plus a 1,000 peso deposit.')), 'How much is a 2-person tent?');
+  assert.equal(reply.kind, 'answer');
+  assert.equal(reply.steps.find(step => step.name === 'check_stock').result.rental, 500);
+});
+
+test('asking to book returns an offer and holds nothing', async () => {
+  const db = openDb();
+  const reply = await ask(script(call('propose_hold', TENT)), 'Book it', db);
+  assert.equal(reply.kind, 'proposal');
+  assert.equal(reply.proposal.rental, 500);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM holds').bind().first()).n, 0);
+});
+
+test('a bad tool call goes back to the model as an error', async () => {
+  const llm = script(call('check_stock', { ...TENT, from: 'Friday' }), call('no_such_tool', {}), say('Which dates do you need?'));
+  assert.equal((await ask(llm)).kind, 'answer');
+  assert.match(llm.heard[1].at(-1).content, /real dates/);
+  assert.match(llm.heard[2].at(-1).content, /no tool called/);
+});
+
+test('a hand-off keeps the reason for the shop and cannot invent numbers', async () => {
+  const fine = await ask(script(call('hand_off', { reason: 'Asks about drones', reply: 'We will check that for you.' })));
+  assert.deepEqual([fine.kind, fine.reason, fine.text], ['hand_off', 'Asks about drones', 'We will check that for you.']);
+  const made = await ask(script(call('hand_off', { reason: 'Refund', reply: 'You will get 5000 pesos.' })));
+  assert.doesNotMatch(made.text, /5000/);
+});
+
+test('a model that never settles is stopped', async () => {
+  const llm = script(...Array.from({ length: 9 }, () => call('search_handbook', { query: 'tents' })));
+  assert.equal((await ask(llm)).kind, 'hand_off');
+  assert.equal(llm.heard.length, 5);
+});

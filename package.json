@@ -1,0 +1,10 @@
+{
+  "name": "support-agent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "index": "node scripts/build-index.mjs",
+    "test": "node --test",
+    "eval": "node scripts/eval.mjs"
+  }
+}
