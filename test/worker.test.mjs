@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import test, { after, before } from 'node:test';
 import { openDb } from '../scripts/d1.mjs';
-import worker from '../src/worker.js';
+import worker, { network } from '../src/worker.js';
 
 const PAGE = 'https://derpynewb.github.io';
 let server, env;
@@ -62,6 +62,15 @@ test('a confirmed hold is stored', async () => {
   assert.deepEqual(await (await post('/hold', { item: 'stove', quantity: 1, from, to })).json(), { held: false, reason: 'taken' });
   assert.doesNotMatch(JSON.stringify((await env.DB.prepare('SELECT visitor FROM holds').bind().first())), /local|\d+\.\d+/);
   assert.equal((await post('/hold', { item: 'stove' })).status, 400);
+});
+
+test('addresses from one IPv6 network count as one visitor', async () => {
+  assert.deepEqual(['203.0.113.9', '2001:db8:1:2:3:4:5:6', '2001:db8:1:2::9', '2001:db8::1', '::1'].map(network),
+    ['203.0.113.9', '2001:db8:1:2', '2001:db8:1:2', '2001:db8:0:0', '0:0:0:0']);
+  fresh();
+  const day = days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+  const hold = async address => (await (await post('/hold', { item: 'headlamp', quantity: 1, from: day(5), to: day(7) }, { 'CF-Connecting-IP': address })).json()).held;
+  assert.deepEqual([await hold('2001:db8:1:2::1'), await hold('2001:db8:1:2::2'), await hold('2001:db8:1:2:ffff::3'), await hold('2001:db8:1:3::1')], [true, true, false, true]);
 });
 
 const VERSION = '2026-07-28';

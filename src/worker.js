@@ -20,6 +20,14 @@ async function takeTurn(env, now, kind, limit) {
   return used <= Number(limit);
 }
 
+// One home or phone gets a whole IPv6 /64, so its first four groups stand for the visitor.
+export function network(address) {
+  if (!address.includes(':')) return address;
+  const [head, tail] = address.split('::').map(part => part.split(':').filter(Boolean));
+  const groups = tail ? [...head, ...Array(8 - head.length - tail.length).fill('0'), ...tail] : head;
+  return groups.slice(0, 4).join(':');
+}
+
 // Three bytes of the hash: enough to count one visitor's holds, too few to work the address back out.
 async function shortName(address) {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(address));
@@ -37,7 +45,7 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } });
     if (path === '/health' && request.method === 'GET') return send(200, { ok: true, model: env.CHAT_MODEL, today: today(now) });
 
-    const address = request.headers.get('CF-Connecting-IP') ?? 'local';
+    const address = network(request.headers.get('CF-Connecting-IP') ?? 'local');
     const { success } = await env.LIMITER.limit({ key: address });
     if (!success) return send(429, { error: 'busy' });
     if (path === '/mcp') return mcp(request, { llm: connect(env), db: env.DB, now, maySearch: () => takeTurn(env, now, 'mcp', env.DAILY_SEARCHES) });

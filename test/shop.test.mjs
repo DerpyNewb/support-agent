@@ -30,6 +30,7 @@ test('one visitor can have two holds at a time, even when asking all at once', a
   assert.equal(holds[3].reason, 'limit');
   assert.equal((await placeHold(db, want({ item: 'headlamp' }), now, 'ben')).held, true);
   assert.equal((await placeHold(db, want({ item: 'headlamp' }), now + HOLD_MINUTES * 60000, 'ana')).held, true);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM holds').bind().first()).n, 1);
 });
 
 // The published score came before the limits on quantity, length and holds. This shows they change none of its answers.

@@ -44,6 +44,7 @@ export async function placeHold(db, input, now, visitor = '') {
   const request = readRequest(input, now);
   const code = crypto.randomUUID().slice(0, 6).toUpperCase();
   const until = now + HOLD_MINUTES * 60000;
+  await db.prepare('DELETE FROM holds WHERE expires_at <= ?').bind(now).run();
   const { meta } = await db.prepare(`INSERT INTO holds (code, item, quantity, from_date, to_date, expires_at, visitor)
     SELECT ?, ?, ?, ?, ?, ?, ? WHERE (${TAKEN}) + ? <= ? AND (${MINE}) < ?`)
     .bind(code, request.item.id, request.quantity, request.from, request.to, until, visitor,
