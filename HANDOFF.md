@@ -2,20 +2,16 @@
 
 Last updated: 28 December 2026.
 
-**State:** the agent, its MCP endpoint, the tests and the demo page work on this computer. The Worker has run under `wrangler dev` with a real local database. It has not been deployed, so the page plays back the recorded test answers.
+**State:** live since 28 December 2026 at https://support-agent.derpynewb.workers.dev and the demo page talks to it. The published score is from the model on Cloudflare.
 
 **Known fault:** `src/agent.js` doesn't add a stock tool error to the evidence, so a true reply such as "bookings open 60 days ahead" gets stopped. It was left alone because the published score belongs to the code as it is. When fixing it, add a question to `evals/dev.jsonl`, and write new test questions before publishing a new score.
 
-**Next**
-
-1. `npx wrangler login`, then the steps under "Put it online" in the README.
-2. Run the 50 test questions against the deployed model. Cloudflare may run Gemma differently from Google, which hosted it for the recorded run, so the score can change.
-3. Set `AGENT` in `docs/app.js` and try the page on the live agent once: a question, a hold with Confirm, and a question it should pass on.
+**After changing the agent:** run `node --test`, deploy with `npx wrangler deploy --env=""`, and ask the page one question, one booking with Confirm, and one thing the handbook doesn't cover.
 
 **Good to know**
 
 - Fix problems against `evals/dev.jsonl` only. Once `evals/test.jsonl` has been used to improve the agent, its score means nothing, so write new test questions if that happens.
 - After changing anything in `policies/`, run `node scripts/build-index.mjs`. Section numbers can shift, so check the `sources` in both question files.
-- The recorded run used Google's free Gemma endpoint, which is often busy. `--resume` keeps finished answers and asks only what crashed. Times from it mean nothing, so the summary leaves them out.
+- The test can run on Cloudflare (a minute) or on Google's free Gemma endpoint, which is often busy. `--resume` keeps finished answers and asks only what crashed. When a run had to wait for the service, the summary leaves out the times.
 - Cost per answer is worked out from token counts and Cloudflare's price list in `src/llm.js`. Check that price before quoting it.
 - Workers AI and D1 both have free daily limits. `DAILY_QUESTIONS` keeps the agent inside them.

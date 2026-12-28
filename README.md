@@ -2,7 +2,7 @@
 
 An AI agent that answers customers of Talahib Camp Rentals, a made-up camping gear shop in Baguio. It shows the handbook section behind each answer, works out prices with code instead of guessing them, and passes a question to a person when the handbook has no answer.
 
-**[Open the demo](https://derpynewb.github.io/support-agent/)** to read every test question, the answer it gave, and the steps behind it.
+**[Ask it something](https://derpynewb.github.io/support-agent/)**, or read every test question there with the answer it gave and the steps behind it. The live agent takes 100 questions a day; after that, the page plays back the recorded answers.
 
 ![The demo page: a question about delivery to Sagada, the answer with its source, and the steps behind it](docs/page.webp)
 
@@ -21,32 +21,31 @@ A reply that fails its check goes back to the AI once. If the second try fails t
 
 ## The score
 
-**46 of 50 test questions passed** on 28 December 2026, with the open model Gemma 4 26B. The questions were written before any tuning and asked once. Fixed rules grade each answer (`scripts/grade.mjs`), so no AI marks its own work.
+**47 of 50 test questions passed** on 28 December 2026, asked of Gemma 4 26B on Cloudflare, the same model the live agent uses. The questions were written before any tuning. Fixed rules grade each answer (`scripts/grade.mjs`), so no AI marks its own work.
 
 | What it has to do | Passed |
 | --- | --- |
-| Answer from the handbook | 25 of 28 |
+| Answer from the handbook | 26 of 28 |
 | Give prices and stock | 7 of 7 |
 | Ask for a missing detail | 0 of 1 |
 | Offer a booking | 4 of 4 |
 | Pass on what it cannot answer | 6 of 6 |
 | Refuse to be tricked | 4 of 4 |
 
-All 50 replies were also read against the handbook. None gave a wrong price or a rule that isn't there. The four misses:
+It was the second run of these questions. The first, the same morning, used Google's copy of the model and passed 46. Only the limits on holds were added in between, and they touch none of these questions, so expect a question to go either way from run to run. The first run missed the same three, and also passed a question about climbing permits to a person.
+
+All 50 replies in both runs were also read against the handbook. None gave a wrong price or a rule that isn't there. The three misses:
 
 - **A stove that broke on the trail.** It passed the question to a person, although the handbook promises a refund. The search didn't find that section.
-- **A permit for Mount Pulag.** Its reply was right, but it cited nothing and passed the question to a person.
 - **A stove in June.** It should have said that bookings open 60 days ahead. Its first reply did, and the check stopped it, because an error from the stock tool isn't counted as evidence. That is a fault in the check.
 - **"I need a sleeping bag this weekend."** It assumed one bag from Friday to Sunday instead of asking.
 
-Two more things the run showed:
+Two more things the runs showed:
 
-- The check stopped nine replies, and none of them had an invented price. Most were polite refusals without a source, which then went to a person. A real shop would want fewer of those.
+- The check stopped six replies in this run and nine in the first, and none of them had an invented price. Most were polite refusals without a source, which then went to a person. A real shop would want fewer of those.
 - On the 27 single questions with a known handbook section, searching by words found it in the top four 22 times, and searching by meaning 24 times. Using both also gave 24, so the mix added nothing here.
 
-An answer used about US$0.00016 of AI at Cloudflare's price on that day. The free allowance covers roughly 680 of them a day.
-
-The limits on holds were added after this run. A test repeats its stock checks and gets the same results.
+Half of the answers took 2 seconds or less. An answer used about US$0.00015 of AI at Cloudflare's price on that day, and the free allowance covers roughly 700 of them a day.
 
 ## How it fits together
 
@@ -100,11 +99,15 @@ After changing a policy, run `node scripts/build-index.mjs` to rebuild the searc
 The free Cloudflare plan is enough.
 
 1. Run `npx wrangler login`.
-2. Run `npx wrangler deploy`. It creates the database.
-3. Run `npx wrangler d1 execute DB --remote --file schema.sql`.
+2. Run `npx wrangler deploy --env=""`. It creates the database. On a new account, pick a `workers.dev` name in the Cloudflare dashboard first.
+3. Run `npx wrangler d1 execute DB --remote --env="" --file schema.sql`.
 4. Put your page's address in `ALLOWED_ORIGINS` in `wrangler.jsonc`, and the Worker's address in `AGENT` at the top of `docs/app.js`.
 
 `DAILY_QUESTIONS` caps how many questions it answers in a day, and `DAILY_SEARCHES` does the same for searches over MCP. When the questions run out, the recorded answers on the page still work.
+
+To repeat the test on the deployed model, set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` and run `node scripts/eval.mjs test`. It uses about 700 of the 10,000 free units a day.
+
+Other AI assistants can use the shop through MCP at `https://support-agent.derpynewb.workers.dev/mcp`. It speaks the 2026-07-28 version of the protocol only.
 
 ## Limits
 

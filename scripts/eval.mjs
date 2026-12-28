@@ -3,6 +3,7 @@
 //   node scripts/eval.mjs test --search       how often search finds the right section; needs no chat model
 //   node scripts/eval.mjs test --resume       keep finished answers, ask only what crashed or is missing
 //   LLM_BASE_URL=... CHAT_MODEL=... LLM_API_KEY=... node scripts/eval.mjs test
+//   CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... node scripts/eval.mjs test      the models the deployed agent uses
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { answer } from '../src/agent.js';
 import { connect } from '../src/llm.js';
@@ -15,8 +16,17 @@ const now = Date.parse('2027-01-12T10:00:00+08:00');
 const questions = readFileSync(new URL(`../evals/${set}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map(line => JSON.parse(line));
 const LOCAL = 'http://127.0.0.1:11434/v1';
 const env = { LLM_BASE_URL: LOCAL, CHAT_MODEL: 'gemma4:12b-it-qat', ...process.env };
+if (env.CLOUDFLARE_API_TOKEN) {
+  env.CHAT_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+  env.AI = { run: async (model, body) => {
+    const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${model}`,
+      { method: 'POST', headers: { Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!response.ok) throw new Error(`The model service answered ${response.status}`);
+    return (await response.json()).result;
+  } };
+}
 const llm = connect(env);
-if (!env.EMBED_REMOTE) llm.embed = connect({ LLM_BASE_URL: LOCAL }).embed;
+if (!env.AI && !env.EMBED_REMOTE) llm.embed = connect({ LLM_BASE_URL: LOCAL }).embed;
 const once = llm.chat;
 let waits = 0;
 // Free model services are often busy; a wait here is not the agent's fault, so it is counted apart.

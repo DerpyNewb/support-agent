@@ -1,5 +1,5 @@
-// The deployed agent's address. Left empty, the page plays back the last test run instead.
-const AGENT = '';
+// The deployed agent's address. If it is empty or doesn't answer, the page plays back the last test run instead.
+const AGENT = 'https://support-agent.derpynewb.workers.dev';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
